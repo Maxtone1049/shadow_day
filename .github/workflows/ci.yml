@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1" # weekly: catch newly published vulnerabilities
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install (lockfile required)
+        run: npm ci
+      - name: Unit and content tests (security, SEO, accessibility rules)
+        run: npm test
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Lint (includes jsx-a11y accessibility rules)
+        run: npm run lint
+      - name: Dependency vulnerabilities
+        run: npm audit --omit=dev --audit-level=moderate
+      - name: Build
+        run: npm run build
+        env:
+          # Build-time placeholders only. Real secrets live in the host's secret manager.
+          APP_ORIGIN: https://ci.example.com
+          NEXT_PUBLIC_SITE_URL: https://ci.example.com
+      - name: No secrets in the browser bundle
+        run: |
+          if grep -rEl "sk_live_|sk_test_|re_[A-Za-z0-9]{20,}|mongodb(\+srv)?://" .next/static; then
+            echo "A secret-looking value was found in client JavaScript." && exit 1
+          fi
+
+  mobile:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  secrets-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitleaks (committed secrets)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  codeql:
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+      - uses: github/codeql-action/analyze@v3

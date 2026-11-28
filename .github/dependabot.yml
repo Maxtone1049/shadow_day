@@ -1,0 +1,19 @@
+# Keeps dependencies patched. Security updates also arrive as soon as advisories are published
+# (turn on Dependabot security updates in Settings > Code security).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    groups:
+      next-react:
+        patterns: ["next", "react", "react-dom", "eslint-config-next", "@types/react*"]
+  - package-ecosystem: pub
+    directory: /mobile
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

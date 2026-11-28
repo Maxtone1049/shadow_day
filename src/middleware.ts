@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { buildCsp, securityHeaders, isNoIndexPath } from "@/lib/core/headers";
+import { normalizeOrigin } from "@/lib/core/origin";
 
 // Runs before every page and API request:
 //  - enforces HTTPS and one canonical host in production
@@ -22,10 +23,13 @@ export function middleware(req: NextRequest) {
 
   if (isProd) {
     const proto = req.headers.get("x-forwarded-proto");
-    const canonicalHost = process.env.APP_ORIGIN ? new URL(process.env.APP_ORIGIN).host : null;
+    // A missing or badly formatted APP_ORIGIN must never take the whole site down:
+    // without a readable origin we skip the canonical-host redirect.
+    const origin = normalizeOrigin(process.env.APP_ORIGIN);
+    const canonicalHost = origin ? new URL(origin).host : null;
     if (proto === "http" || (canonicalHost && req.headers.get("host") !== canonicalHost)) {
-      const target = new URL(url.pathname + url.search, process.env.APP_ORIGIN ?? `https://${req.headers.get("host")}`);
-      return NextResponse.redirect(target, 308);
+      const base = origin ?? normalizeOrigin(req.headers.get("host"));
+      if (base) return NextResponse.redirect(new URL(url.pathname + url.search, base), 308);
     }
   }
 

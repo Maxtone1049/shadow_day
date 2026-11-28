@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { normalizeOrigin } from "@/lib/core/origin";
 
 // All secrets are read here, on the server only. The "server-only" import makes
 // the build fail if any browser component tries to import this file.
@@ -11,7 +12,8 @@ const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   // "staging" lets a production build use Paystack test keys. The live site uses "production".
   APP_ENV: z.enum(["production", "staging"]).default("production"),
-  APP_ORIGIN: z.string().url(),
+  // Accepts "example.com", "https://example.com/" or a quoted value; stored as a clean origin.
+  APP_ORIGIN: z.preprocess((v) => (typeof v === "string" ? normalizeOrigin(v) ?? v : v), z.string().url()),
   EXTRA_ALLOWED_ORIGINS: z.string().optional().default(""),
   MONGODB_URI: z.string().startsWith("mongodb"),
   MONGODB_DB: z.string().min(1),

@@ -29,3 +29,23 @@ export function corsOriginFor(origin: string | null, allowedOrigins: string[]): 
   if (!origin) return null;
   return allowedOrigins.includes(origin) ? origin : null;
 }
+
+// Turns a configured site address into a clean origin ("https://host[:port]").
+// Hosting dashboards make it easy to paste "example.com", "https://example.com/",
+// a value wrapped in quotes or one with stray spaces; all of those are accepted.
+// Returns null when the value can't be read as a web address, so callers can
+// fall back instead of crashing every request. Safe for the edge runtime.
+export function normalizeOrigin(raw: string | undefined | null): string | null {
+  if (!raw) return null;
+  let v = raw.trim().replace(/^["']+|["']+$/g, "").trim();
+  if (!v) return null;
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) v = `https://${v}`;
+  try {
+    const u = new URL(v);
+    if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+    if (!u.hostname) return null;
+    return u.origin;
+  } catch {
+    return null;
+  }
+}

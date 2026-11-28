@@ -7,7 +7,7 @@ import { hashPassword, verifyPassword, checkPasswordPolicy, needsRehash } from "
 import { randomToken, sha256, signValue, verifySignedValue, numericCode } from "../src/lib/core/tokens.ts";
 import { totp, verifyTotp, base32Encode, base32Decode } from "../src/lib/core/totp.ts";
 import { parseKeyRing, encryptField, decryptField, blindIndex } from "../src/lib/core/fieldcrypto.ts";
-import { isRequestOriginAllowed, corsOriginFor } from "../src/lib/core/origin.ts";
+import { isRequestOriginAllowed, corsOriginFor, normalizeOrigin } from "../src/lib/core/origin.ts";
 import { checkRate, MemoryStore } from "../src/lib/core/ratelimit.ts";
 import { redact } from "../src/lib/core/redact.ts";
 import { validateUpload, detectType } from "../src/lib/core/upload.ts";
@@ -96,6 +96,19 @@ test("CSRF origin check and CORS allowlist", () => {
   assert.equal(isRequestOriginAllowed({ ...base, method: "DELETE", origin: "https://evil.example", usesCookieAuth: false }), true);
   assert.equal(corsOriginFor("https://evil.example", allowed), null);
   assert.equal(corsOriginFor("https://shadowday.ng", allowed), "https://shadowday.ng");
+});
+
+test("site origins pasted in common shapes are cleaned, bad ones return null", () => {
+  assert.equal(normalizeOrigin("https://shadow-day-app.vercel.app"), "https://shadow-day-app.vercel.app");
+  assert.equal(normalizeOrigin("shadow-day-app.vercel.app"), "https://shadow-day-app.vercel.app");
+  assert.equal(normalizeOrigin("https://shadow-day-app.vercel.app/"), "https://shadow-day-app.vercel.app");
+  assert.equal(normalizeOrigin('  "https://shadow-day-app.vercel.app"  '), "https://shadow-day-app.vercel.app");
+  assert.equal(normalizeOrigin("http://localhost:3000"), "http://localhost:3000");
+  assert.equal(normalizeOrigin(""), null);
+  assert.equal(normalizeOrigin(undefined), null);
+  assert.equal(normalizeOrigin("https://"), null);
+  assert.equal(normalizeOrigin("ftp://example.com"), null);
+  assert.equal(normalizeOrigin("not a url"), null);
 });
 
 test("rate limiting blocks after the limit and recovers later", async () => {

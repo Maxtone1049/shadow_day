@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import { normalizeOrigin } from "@/lib/core/origin";
 
 // One helper for every public page: unique title and description, a canonical
 // URL (so search engines never see duplicates), Open Graph and Twitter cards
 // with an og:image, and an explicit index/noindex setting.
 
-export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+// A badly formatted value falls back instead of breaking every page (layout.tsx calls new URL(SITE_URL)).
+export const SITE_URL = normalizeOrigin(process.env.NEXT_PUBLIC_SITE_URL) ?? "http://localhost:3000";
 export const SITE_NAME = "Shadowday";
 export const DEFAULT_OG_IMAGE = "/og-image.png";
 

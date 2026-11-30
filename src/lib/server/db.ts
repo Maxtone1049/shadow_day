@@ -428,9 +428,13 @@ declare global {
 
 function client(): Promise<MongoClient> {
   if (!global.__sdMongo) {
-    const c = new MongoClient(env().MONGODB_URI, {
-      // Encrypt traffic to the database in production.
-      tls: env().NODE_ENV === "production",
+    const e = env();
+    // The connection string decides TLS when it says (mongodb+srv://, tls= or ssl=).
+    // Otherwise the live site always encrypts traffic to the database; staging
+    // follows the server (a self-hosted MongoDB without TLS still connects).
+    const uriSetsTls = e.MONGODB_URI.startsWith("mongodb+srv://") || /[?&](tls|ssl)=/i.test(e.MONGODB_URI);
+    const c = new MongoClient(e.MONGODB_URI, {
+      ...(uriSetsTls ? {} : { tls: e.NODE_ENV === "production" && e.APP_ENV === "production" }),
       maxPoolSize: 20,
       serverSelectionTimeoutMS: 5000,
       appName: "shadowday-web",

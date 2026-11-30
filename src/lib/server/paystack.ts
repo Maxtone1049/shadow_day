@@ -1,5 +1,13 @@
 import "server-only";
 import { env } from "./env";
+import { ApiError } from "./http";
+
+/** Payments are off until a Paystack key is set (allowed on staging only). */
+function secretKey(): string {
+  const k = env().PAYSTACK_SECRET_KEY;
+  if (!k) throw new ApiError(503, "Payments aren't switched on yet. Please try again later.", "payments_off");
+  return k;
+}
 
 // Payments run through Paystack. The secret key never leaves the server, and a
 // booking is only marked paid after the server verifies the transaction with
@@ -17,7 +25,7 @@ export async function initializePayment(input: {
 }): Promise<InitResult> {
   const res = await fetch("https://api.paystack.co/transaction/initialize", {
     method: "POST",
-    headers: { Authorization: `Bearer ${env().PAYSTACK_SECRET_KEY}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${secretKey()}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       email: input.email,
       amount: input.amountMinor,
@@ -36,7 +44,7 @@ export async function initializePayment(input: {
 export async function verifyPayment(reference: string): Promise<{ paid: boolean; amountMinor: number; currency: string }> {
   if (!/^[A-Za-z0-9_-]{6,64}$/.test(reference)) return { paid: false, amountMinor: 0, currency: "" };
   const res = await fetch(`https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`, {
-    headers: { Authorization: `Bearer ${env().PAYSTACK_SECRET_KEY}` },
+    headers: { Authorization: `Bearer ${secretKey()}` },
   });
   const data = await res.json().catch(() => null);
   if (!res.ok || !data?.status) return { paid: false, amountMinor: 0, currency: "" };
@@ -48,7 +56,7 @@ export async function refundPayment(reference: string, amountMinor: number): Pro
   if (!/^[A-Za-z0-9_-]{6,64}$/.test(reference) || !Number.isInteger(amountMinor) || amountMinor <= 0) return false;
   const res = await fetch("https://api.paystack.co/refund", {
     method: "POST",
-    headers: { Authorization: `Bearer ${env().PAYSTACK_SECRET_KEY}`, "Content-Type": "application/json" },
+    headers: { Authorization: `Bearer ${secretKey()}`, "Content-Type": "application/json" },
     body: JSON.stringify({ transaction: reference, amount: amountMinor }),
   });
   const data = await res.json().catch(() => null);
@@ -60,7 +68,7 @@ export async function refundPayment(reference: string, amountMinor: number): Pro
 async function paystack(path: string, init?: { method?: string; body?: unknown }) {
   const res = await fetch(`https://api.paystack.co${path}`, {
     method: init?.method ?? "GET",
-    headers: { Authorization: `Bearer ${env().PAYSTACK_SECRET_KEY}`, ...(init?.body ? { "Content-Type": "application/json" } : {}) },
+    headers: { Authorization: `Bearer ${secretKey()}`, ...(init?.body ? { "Content-Type": "application/json" } : {}) },
     body: init?.body ? JSON.stringify(init.body) : undefined,
   });
   const data = await res.json().catch(() => null);

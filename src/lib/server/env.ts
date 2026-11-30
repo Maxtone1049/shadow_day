@@ -54,7 +54,8 @@ export function env(): Env {
   if (parsed.data.NODE_ENV === "production") {
     if (!parsed.data.APP_ORIGIN.startsWith("https://")) throw new Error("APP_ORIGIN must use https in production.");
     if (parsed.data.APP_ENV === "production" && !parsed.data.PAYSTACK_SECRET_KEY.startsWith("sk_live_")) throw new Error("A live Paystack key is required in production.");
-    if (parsed.data.APP_ENV === "staging" && !parsed.data.PAYSTACK_SECRET_KEY.startsWith("sk_test_")) throw new Error("Staging must use a Paystack test key.");
+    // Staging may run with payments switched off (no key), but never with a live key.
+    if (parsed.data.APP_ENV === "staging" && parsed.data.PAYSTACK_SECRET_KEY && !parsed.data.PAYSTACK_SECRET_KEY.startsWith("sk_test_")) throw new Error("Staging must use a Paystack test key.");
     if (parsed.data.APP_ENV === "production" && parsed.data.IDENTITY_PROVIDER === "mock") throw new Error("The mock ID provider can't be used in production.");
     if (parsed.data.IDENTITY_PROVIDER !== "none" && parsed.data.IDENTITY_WEBHOOK_SECRET.length < 32) throw new Error("IDENTITY_WEBHOOK_SECRET must be at least 32 characters.");
   }
